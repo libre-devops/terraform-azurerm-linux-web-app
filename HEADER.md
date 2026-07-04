@@ -1,0 +1,59 @@
+# Linux Web App
+
+Terraform module for Azure Linux web apps on App Service plans (dedicated B/S/P, App Service
+Environments), in the Libre DevOps style: fast to get going, secure by default, flexible when
+it matters.
+
+```hcl
+module "linux_web_app" {
+  source  = "libre-devops/linux-web-app/azurerm"
+  version = "~> 4.0"
+
+  resource_group_id = module.rg.ids["rg-ldo-uks-dev-001"]
+  location          = "uksouth"
+  tags              = module.tags.tags
+
+  web_apps = {
+    "app-web-ldo-uks-dev-001" = {
+      site_config = { application_stack = { python_version = "3.12" } }
+    }
+  }
+}
+```
+
+That single entry gets a dedicated B1 plan, a user-assigned identity attached as
+"SystemAssigned, UserAssigned", and secure defaults the provider does not give you:
+`https_only` on, FTP and WebDeploy basic auth OFF. Every default has an explicit override.
+
+- **Plans as a map.** Multiple apps share a plan via `service_plan_key`, `service_plan_id`
+  brings your own, `app_service_environment_id` places a plan on an ASE, and an app that
+  references no plan gets its own B1 automatically.
+- **Identity in every shape.** The module-created UAI default (both kinds live), bring your
+  own of any type, or none at all; the identity powers App Insights AAD ingestion and
+  managed-identity container registry pulls.
+- **A deploy story with its eyes open.** `zip_deploy_file` relies on the basic-auth publishing
+  profile this module disables by default (a validation enforces the pairing with
+  `WEBSITE_RUN_FROM_PACKAGE` or `SCM_DO_BUILD_DURING_DEPLOYMENT` if you opt in). The honest
+  default is the AAD push after apply: `az webapp deployment source config-zip`, which is
+  exactly what this repo's staged CI does (apply, deploy with a fresh login, curl every
+  endpoint as the real gate, destroy). Docker apps need no deploy at all: the platform pulls
+  the image at create.
+- **Application Insights, AAD-ingestion ready.** Pass the connection string and the AI id and
+  the module wires the app setting, the AAD ingestion auth string, and the Monitoring Metrics
+  Publisher grant (gated on a plan-known flag).
+- **The full provider surface.** `application_stack` for every runtime plus docker,
+  `auth_settings` and `auth_settings_v2` in full, the `logs` block (file system and blob),
+  `auto_heal_setting` with all trigger shapes, backup, connection strings, sticky settings,
+  storage mounts, IP restrictions with headers, and VNet integration.
+
+## Examples
+
+- [`examples/minimal`](./examples/minimal) - the one-entry call above plus the two lines a code
+  deploy needs (a startup command and `SCM_DO_BUILD_DURING_DEPLOYMENT`), applied and verified
+  in CI.
+- [`examples/complete`](./examples/complete) - a shared B1 plan hosting a FastAPI API (App
+  Insights with AAD ingestion, always_on, health checks, CORS, TLS 1.3) next to a docker app
+  from a public registry with file-system logs and an auto-heal rule.
+
+Slots are a deliberate non-goal for now (`azurerm_linux_web_app_slot` is its own resource and
+can compose with this module's outputs).
