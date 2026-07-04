@@ -32,10 +32,14 @@ That single entry gets a dedicated B1 plan, a user-assigned identity attached as
 - **Identity in every shape.** The module-created UAI default (both kinds live), bring your
   own of any type, or none at all; the identity powers App Insights AAD ingestion and
   managed-identity container registry pulls.
-- **A deploy story with its eyes open.** `zip_deploy_file` relies on the basic-auth publishing
-  profile this module disables by default (a validation enforces the pairing with
-  `WEBSITE_RUN_FROM_PACKAGE` or `SCM_DO_BUILD_DURING_DEPLOYMENT` if you opt in). The honest
-  default is the AAD push after apply: `az webapp deployment source config-zip`, which is
+- **A deploy story with its eyes open.** `zip_deploy_file` genuinely works here (verified live,
+  unlike the flex module where it is broken): a B1 web app fed a zipped app through
+  `zip_deploy_file` deployed and answered on the first curl. It relies on the basic-auth
+  publishing profile this module disables by default, so opting in also needs
+  `webdeploy_publish_basic_authentication_enabled = true` plus `WEBSITE_RUN_FROM_PACKAGE` or
+  `SCM_DO_BUILD_DURING_DEPLOYMENT` (a validation enforces the pairing). Because that basic-auth
+  surface is a credential you would rather not carry, the honest default is the AAD push after
+  apply: `az webapp deployment source config-zip`, which is
   exactly what this repo's staged CI does (apply, deploy with a fresh login, curl every
   endpoint as the real gate, destroy). Docker apps need no deploy at all: the platform pulls
   the image at create.
