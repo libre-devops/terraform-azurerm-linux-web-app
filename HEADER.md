@@ -23,7 +23,8 @@ module "linux_web_app" {
 
 That single entry gets a dedicated B1 plan, a user-assigned identity attached as
 "SystemAssigned, UserAssigned", and secure defaults the provider does not give you:
-`https_only` on, FTP and WebDeploy basic auth OFF. Every default has an explicit override.
+`https_only` on, FTP and WebDeploy basic auth OFF, `ftps_state` defaulted to `Disabled`, and a
+`minimum_tls_version` floor of 1.2. Every default has an explicit override.
 
 - **Plans as a map.** Multiple apps share a plan via `service_plan_key`, `service_plan_id`
   brings your own, `app_service_environment_id` places a plan on an ASE, and an app that

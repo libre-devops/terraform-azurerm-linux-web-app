@@ -241,7 +241,7 @@ resource "azurerm_linux_web_app" "this" {
     container_registry_managed_identity_client_id = each.value.site_config.container_registry_managed_identity_client_id
     container_registry_use_managed_identity       = each.value.site_config.container_registry_use_managed_identity
     default_documents                             = each.value.site_config.default_documents
-    ftps_state                                    = each.value.site_config.ftps_state
+    ftps_state                                    = coalesce(each.value.site_config.ftps_state, "Disabled")
     health_check_eviction_time_in_min             = each.value.site_config.health_check_eviction_time_in_min
     health_check_path                             = each.value.site_config.health_check_path
     http2_enabled                                 = each.value.site_config.http2_enabled
@@ -250,7 +250,7 @@ resource "azurerm_linux_web_app" "this" {
     local_mysql_enabled                           = each.value.site_config.local_mysql_enabled
     managed_pipeline_mode                         = each.value.site_config.managed_pipeline_mode
     minimum_tls_cipher_suite                      = each.value.site_config.minimum_tls_cipher_suite
-    minimum_tls_version                           = each.value.site_config.minimum_tls_version
+    minimum_tls_version                           = coalesce(each.value.site_config.minimum_tls_version, "1.2")
     remote_debugging_enabled                      = each.value.site_config.remote_debugging_enabled
     remote_debugging_version                      = each.value.site_config.remote_debugging_version
     scm_ip_restriction_default_action             = each.value.site_config.scm_ip_restriction_default_action

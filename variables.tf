@@ -38,8 +38,9 @@ variable "web_apps" {
   description = <<-DESC
     Linux web apps keyed by name. Fast to get going: an entry with just an application_stack
     runtime gets a dedicated B1 plan and a user-assigned identity, with secure defaults the
-    provider does not give you (https_only on, FTP and WebDeploy basic auth off). Flexible when
-    it matters: every default has an explicit override, and the full provider surface is here
+    provider does not give you (https_only on, FTP and WebDeploy basic auth off, ftps_state
+    Disabled, minimum_tls_version floored at 1.2). Flexible when it matters: every default has an
+    explicit override, and the full provider surface is here
     (application_stack including docker, auth_settings and auth_settings_v2, logs, auto_heal,
     backup, mounts, sticky settings, IP restrictions, VNet integration).
 
