@@ -197,7 +197,10 @@ variable "web_apps" {
         node_version             = optional(string)
         php_version              = optional(string)
         python_version           = optional(string)
-        ruby_version             = optional(string)
+        # Removed in 5.0.0 with azurerm 5. Kept only so that a 4.x value fails loudly: Terraform
+        # drops undeclared keys without a word, which would quietly plan the app without its Ruby
+        # stack.
+        ruby_version = optional(string)
       }))
 
       auto_heal_setting = optional(object({
@@ -441,5 +444,18 @@ variable "web_apps" {
       try(a.site_config.cors, null) == null ? true : !(coalesce(a.site_config.cors.support_credentials, false) && contains(coalesce(a.site_config.cors.allowed_origins, []), "*"))
     ])
     error_message = "CORS cannot combine support_credentials = true with a wildcard allowed origin (the service rejects it)."
+  }
+
+  validation {
+    condition = alltrue([
+      for a in values(var.web_apps) :
+      !contains(["VS2017", "VS2019"], coalesce(try(a.site_config.remote_debugging_version, null), "-"))
+    ])
+    error_message = "site_config.remote_debugging_version no longer accepts VS2017 or VS2019 (azurerm 5): use VS2022."
+  }
+
+  validation {
+    condition     = alltrue([for a in values(var.web_apps) : try(a.site_config.application_stack.ruby_version, null) == null])
+    error_message = "site_config.application_stack.ruby_version was removed in 5.0.0 (azurerm 5 dropped it, as App Service has no supported built-in Ruby stack): run Ruby from a container image through application_stack.docker_image_name."
   }
 }

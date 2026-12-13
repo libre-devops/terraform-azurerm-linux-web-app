@@ -257,3 +257,60 @@ run "rejects_cors_wildcard_with_credentials" {
 
   expect_failures = [var.web_apps]
 }
+
+# azurerm 5 accepts only VS2022 for remote_debugging_version; the module names the replacement
+# before the provider's own error, and VS2022 still reaches the app.
+run "rejects_retired_remote_debugging_version" {
+  command = plan
+
+  variables {
+    web_apps = {
+      "app-bad-ldo-uks-tst-01" = {
+        site_config = {
+          application_stack        = { python_version = "3.12" }
+          remote_debugging_enabled = true
+          remote_debugging_version = "VS2019"
+        }
+      }
+    }
+  }
+
+  expect_failures = [var.web_apps]
+}
+
+run "remote_debugging_vs2022_reaches_app" {
+  command = plan
+
+  variables {
+    web_apps = {
+      "app-dbg-ldo-uks-tst-01" = {
+        site_config = {
+          application_stack        = { python_version = "3.12" }
+          remote_debugging_enabled = true
+          remote_debugging_version = "VS2022"
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = azurerm_linux_web_app.this["app-dbg-ldo-uks-tst-01"].site_config[0].remote_debugging_version == "VS2022"
+    error_message = "remote_debugging_version VS2022 should reach the web app."
+  }
+}
+
+# azurerm 5 removed application_stack.ruby_version. The key stays declared only so that a 4.x
+# value fails the plan instead of being dropped without a word.
+run "rejects_removed_ruby_version" {
+  command = plan
+
+  variables {
+    web_apps = {
+      "app-bad-ldo-uks-tst-01" = {
+        site_config = { application_stack = { ruby_version = "2.7" } }
+      }
+    }
+  }
+
+  expect_failures = [var.web_apps]
+}

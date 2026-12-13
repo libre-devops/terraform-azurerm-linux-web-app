@@ -30,7 +30,7 @@ it matters.
 ```hcl
 module "linux_web_app" {
   source  = "libre-devops/linux-web-app/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-dev-001"]
   location          = "uksouth"
@@ -73,6 +73,24 @@ That single entry gets a dedicated B1 plan, a user-assigned identity attached as
   `auth_settings` and `auth_settings_v2` in full, the `logs` block (file system and blob),
   `auto_heal_setting` with all trigger shapes, backup, connection strings, sticky settings,
   storage mounts, IP restrictions with headers, and VNet integration.
+
+## Upgrading from 4.x
+
+Version 5 of this module requires azurerm `>= 5.0.0, < 6.0.0`.
+
+azurerm 5 removed `site_config.application_stack.ruby_version`, as App Service has no supported
+built-in Ruby stack; run Ruby from a container image through `application_stack.docker_image_name`
+instead. Terraform would normally drop an object key the type no longer declares without an error,
+so an app still setting `ruby_version` would quietly plan without its Ruby stack. The module
+therefore still declares the key, only to fail the plan with that message when it is set.
+
+azurerm 5 also dropped `VS2017` and `VS2019` from `remote_debugging_version`, leaving `VS2022`. The
+module now rejects the two old values with a message naming `VS2022`, ahead of the provider's own
+error. Every other input is unchanged.
+
+azurerm 5 registers no resource providers by default. The module's resources need `Microsoft.Web`
+and `Microsoft.ManagedIdentity`, plus `Microsoft.Authorization` when it grants the Application
+Insights role; list them in the provider's `resource_providers_to_register`, as the examples do.
 
 ## Examples
 
