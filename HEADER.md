@@ -14,9 +14,8 @@
 
 # Terraform Azure Linux Web App
 
-Terraform module for Azure Linux web apps on App Service plans (dedicated B/S/P, App Service
-Environments), in the Libre DevOps style: fast to get going, secure by default, flexible when
-it matters.
+Azure Linux web apps on App Service plans (dedicated B/S/P, App Service Environments) with secure
+defaults, managed identities, and the full provider surface.
 
 [![CI](https://github.com/libre-devops/terraform-azurerm-linux-web-app/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-azurerm-linux-web-app/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/libre-devops/terraform-azurerm-linux-web-app?sort=semver&label=release)](https://github.com/libre-devops/terraform-azurerm-linux-web-app/releases/latest)
@@ -44,28 +43,28 @@ module "linux_web_app" {
 }
 ```
 
-That single entry gets a dedicated B1 plan, a user-assigned identity attached as
-"SystemAssigned, UserAssigned", and secure defaults the provider does not give you:
-`https_only` on, FTP and WebDeploy basic auth OFF, `ftps_state` defaulted to `Disabled`, and a
-`minimum_tls_version` floor of 1.2. Every default has an explicit override.
+That single entry gets a dedicated B1 plan, a system-assigned identity plus a user-assigned
+identity the module creates (`"SystemAssigned, UserAssigned"`), and secure defaults the provider
+does not give you: `https_only` on, FTP and WebDeploy basic auth off, `ftps_state` defaulted to
+`Disabled`, and a `minimum_tls_version` floor of 1.2. Every default has an explicit override.
 
 - **Plans as a map.** Multiple apps share a plan via `service_plan_key`, `service_plan_id`
   brings your own, `app_service_environment_id` places a plan on an ASE, and an app that
   references no plan gets its own B1 automatically.
-- **Identity in every shape.** The module-created UAI default (both kinds live), bring your
-  own of any type, or none at all; the identity powers App Insights AAD ingestion and
-  managed-identity container registry pulls.
-- **A deploy story with its eyes open.** `zip_deploy_file` genuinely works here (verified live,
-  unlike the flex module where it is broken): a B1 web app fed a zipped app through
-  `zip_deploy_file` deployed and answered on the first curl. It relies on the basic-auth
-  publishing profile this module disables by default, so opting in also needs
+- **Identity.** `identity` is the app's own identity: unset means SystemAssigned,
+  `{ type = "None" }` means none, and `UserAssigned` or `"SystemAssigned, UserAssigned"` take
+  `identity_ids`. The module also creates a user-assigned identity per app
+  (`create_user_assigned_identity`, default `true`) and adds it to the app's identities; it is the
+  identity for App Insights Entra ID ingestion and managed identity container registry pulls. An
+  app with no identity at all sets `identity = { type = "None" }` and
+  `create_user_assigned_identity = false`.
+- **Deployment.** `zip_deploy_file` deploys a zipped app at apply. It uses the basic-auth
+  publishing profile this module disables by default, so it also needs
   `webdeploy_publish_basic_authentication_enabled = true` plus `WEBSITE_RUN_FROM_PACKAGE` or
-  `SCM_DO_BUILD_DURING_DEPLOYMENT` (a validation enforces the pairing). Because that basic-auth
-  surface is a credential you would rather not carry, the honest default is the AAD push after
-  apply: `az webapp deployment source config-zip`, which is
-  exactly what this repo's staged CI does (apply, deploy with a fresh login, curl every
-  endpoint as the real gate, destroy). Docker apps need no deploy at all: the platform pulls
-  the image at create.
+  `SCM_DO_BUILD_DURING_DEPLOYMENT` in `app_settings` (a validation enforces the pairing). Without
+  basic auth, push the package with Entra ID after apply (`az webapp deployment source
+  config-zip`), as this repo's CI does: apply, deploy, check every endpoint, destroy. Docker apps
+  need no deploy: the platform pulls the image at create.
 - **Application Insights, AAD-ingestion ready.** Pass the connection string and the AI id and
   the module wires the app setting, the AAD ingestion auth string, and the Monitoring Metrics
   Publisher grant (gated on a plan-known flag).
@@ -73,6 +72,28 @@ That single entry gets a dedicated B1 plan, a user-assigned identity attached as
   `auth_settings` and `auth_settings_v2` in full, the `logs` block (file system and blob),
   `auto_heal_setting` with all trigger shapes, backup, connection strings, sticky settings,
   storage mounts, IP restrictions with headers, and VNet integration.
+
+## Upgrading from 5.0.x to 5.1.0
+
+**System-assigned identity by default.** `identity` now follows the libre-devops standard: unset
+means SystemAssigned. An app with `create_user_assigned_identity = false` and no `identity` had no
+identity; it now gains a system-assigned identity in place on the next apply. To keep it without
+one, add this line to the app:
+
+```hcl
+identity = { type = "None" }
+```
+
+An app on the defaults (the module-created user-assigned identity, attached as
+`"SystemAssigned, UserAssigned"`) plans as it did on 5.0.x, and so does an app that sets `identity`
+with `create_user_assigned_identity = false`.
+
+`identity` no longer needs `create_user_assigned_identity = false`: the module-created identity is
+added to what `identity` gives, so `identity = { type = "None" }` or a `UserAssigned` identity with
+the default `create_user_assigned_identity = true` leaves the app with user-assigned identities
+only. The plan also checks `identity`: `type` must be `None`, `SystemAssigned`, `UserAssigned` or
+`"SystemAssigned, UserAssigned"`, and `identity_ids` is required for a `UserAssigned` type and not
+allowed for the others.
 
 ## Upgrading from 4.x
 
